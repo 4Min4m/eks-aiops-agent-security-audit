@@ -1,34 +1,54 @@
-# Phase 2 — The LangGraph Agent
+# The LangGraph agent
 
 Two nodes. `investigator` gathers evidence (Loki logs, Prometheus restart
 count, pod describe). `reporter` turns that into a Markdown report with a
 likely cause, cited evidence, and one read-only next diagnostic step —
-never an automatic fix. See `app/graph.py` for why this file is
-deliberately tiny.
+never an automatic fix. `app/graph.py` is the whole graph.
 
-## Running it without a live EKS cluster (Codespaces-friendly)
+```
+app/
+  main.py              FastAPI webhook receiver (Alertmanager → graph)
+  graph.py             investigator → reporter → END
+  nodes/               the two nodes
+  tools/               read-only Loki, Prometheus and Kubernetes API clients
+  observability.py     agento11y instrumentation (no-op when not configured)
+tests/                 webhook + graph tests with all external systems faked
+k8s/                   Deployment, read-only RBAC, Service, Ollama
+gitops/                Argo CD Application
+```
 
-Here's the path that needs zero local installs:
+## Tests
 
-1. **Ollama, in-container:** `docker run -d -p 11434:11434 --name ollama ollama/ollama`
-   then `docker exec ollama ollama pull llama3.1:8b`. This satisfies
-   `OLLAMA_BASE_URL=http://localhost:11434` in `.env.example` without
-   installing Ollama on the Codespace host itself.
-2. **kind, in-container, for a throwaway cluster to test against** (instead
-   of your real EKS cluster, so you don't need AWS credentials just to
-   smoke-test the graph): `kind create cluster`. Deploy a tiny fake
-   `httpbin` namespace with `incident-scenario/broken-deployment.yaml` to
-   get a real CrashLoopBackOff pod to query against.
-3. Run the agent itself directly with `uvicorn`  rather than building the Docker image yet — faster
-   iteration: `pip install -r requirements.txt && uvicorn app.main:app --reload --port 8080`.
-4. `curl` a synthetic Alertmanager payload at `/webhook/alertmanager` (see
-   below) to trigger a run without needing Alertmanager itself running.
+No cluster, no model:
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests cover the full alert → report path, that the gathered evidence
+actually reaches the prompt, that out-of-scope, resolved and malformed alerts
+(path traversal, query injection) are skipped, and that an LLM failure is
+reported instead of crashing the webhook.
+
+## Running it against a local cluster
+
+1. **Ollama:** `docker run -d -p 11434:11434 --name ollama ollama/ollama`,
+   then `docker exec ollama ollama pull llama3.1:8b`.
+2. **A throwaway cluster:** `kind create cluster`, create the `httpbin`
+   namespace, and apply `../incident-scenario/broken-deployment.yaml` to get
+   a real CrashLoopBackOff pod.
+3. **The agent:** `cp .env.example .env`, adjust it, then
+   `pip install -r requirements.txt && uvicorn app.main:app --reload --port 8080`.
+4. **Trigger a run** with a synthetic Alertmanager payload (use the real pod
+   name from `kubectl get pods -n httpbin`):
 
 ```bash
 curl -X POST localhost:8080/webhook/alertmanager \
   -H 'Content-Type: application/json' \
   -d '{
     "alerts": [{
+      "status": "firing",
       "labels": {"alertname": "PodCrashLoopBackOff", "namespace": "httpbin", "pod": "crashy-demo-xxxxx", "container": "crashy"},
       "annotations": {"summary": "test", "description": "test alert"},
       "startsAt": "2026-01-01T00:00:00Z"
@@ -36,13 +56,18 @@ curl -X POST localhost:8080/webhook/alertmanager \
   }'
 ```
 
-Once this works end-to-end against `kind`, redeploying against your real
-EKS cluster is just pointing the env vars at the real Loki/Prometheus/
-Alertmanager Service DNS names — no code changes.
+Without Loki and Prometheus running locally, those two evidence sources
+return a clear "[query failed]" marker and the report is built from the pod
+describe alone. In-cluster, the same image works unchanged: only the env vars
+in `k8s/deployment.yaml` differ.
 
-## Status
+## Deploying to EKS
 
-Code-complete, not yet run against a live cluster or a real fired alert.
-The Phase 2 checkpoint (a real captured alert + the agent's resulting
-summary, saved permanently) still needs you to actually trigger the
-scenario once and commit the resulting report.
+```bash
+docker build -t <registry>/aiops-agent:<tag> .
+docker push <registry>/aiops-agent:<tag>
+```
+
+Set that image in `k8s/deployment.yaml`, then let Argo CD sync
+`gitops/aiops-agent.yaml`. `k8s/ollama.yaml` runs the model in-cluster
+(needs a node with ~6 GiB free memory for `llama3.1:8b`).

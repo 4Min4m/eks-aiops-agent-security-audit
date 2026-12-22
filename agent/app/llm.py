@@ -1,9 +1,8 @@
 """Thin wrapper around the local Ollama model.
 
-Design choice: a local model (Ollama), no paid API key. This means the
-agento11y instrumentation has no $-cost dimension to show — only
-generations and latency apply here, and that's stated plainly rather than
-glossed over.
+Design choice: a local model (Ollama), no paid API key and no cluster data
+leaving the cluster. The trade-off is that agento11y has no $-cost dimension
+to show here; generations, tokens and latency still apply.
 """
 from __future__ import annotations
 

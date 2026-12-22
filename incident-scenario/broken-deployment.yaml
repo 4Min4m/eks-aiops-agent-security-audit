@@ -1,5 +1,5 @@
-# Deliberately broken demo workload — Phase 0's chosen incident scenario:
-# "a pod is CrashLoopBackOff." Deployed into the `httpbin` namespace
+# Deliberately broken demo workload — the one incident scenario the agent
+# handles: "a pod is CrashLoopBackOff." Deployed into the `httpbin` namespace
 # alongside the real httpbin app so the agent's Loki/Prometheus queries have
 # a realistic neighborhood to search in, but as its own Deployment so it
 # never touches the real httpbin pods.

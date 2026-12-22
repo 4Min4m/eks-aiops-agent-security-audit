@@ -7,9 +7,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-# Non-root, read-only friendly — matches the Kyverno policies
-# (require-non-root, require-ro-rootfs) already enforced cluster-wide by
-# Project 1's GitOps setup in gitops/policies/.
+# Runs as a fixed non-root UID and needs no writable root filesystem, so it
+# passes common admission policies (e.g. Kyverno require-non-root and
+# require-ro-rootfs). Reports go to a mounted volume, not the image.
 RUN useradd -u 10001 -m agent
 USER 10001
 

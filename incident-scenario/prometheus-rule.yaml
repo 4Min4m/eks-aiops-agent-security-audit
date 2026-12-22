@@ -1,16 +1,14 @@
 # PrometheusRule — fires when a pod in the httpbin namespace is
-# CrashLoopBackOff. Deployed via Argo CD like the rest of Project 1's
-# resources; kube-prometheus-stack's Prometheus Operator picks up
-# PrometheusRule CRDs automatically.
+# CrashLoopBackOff. The Prometheus Operator in kube-prometheus-stack picks it
+# up automatically; the `category: aiops-investigation` label is what routes
+# it to the agent (see alertmanager/alertmanager-config-patch.yaml).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: aiops-crashloop-demo
   namespace: monitoring
   labels:
-    # Matches the ruleSelector kube-prometheus-stack is configured with in
-    # Project 1's gitops/apps/monitoring.yaml (ruleSelectorNilUsesHelmValues:
-    # false → picks up all PrometheusRules cluster-wide).
+    # Matches kube-prometheus-stack's default ruleSelector (release label).
     release: kube-prometheus-stack
 spec:
   groups:

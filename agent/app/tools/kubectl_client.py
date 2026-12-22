@@ -4,8 +4,7 @@ install in the container image, and it's easier to guarantee read-only
 behavior when you're calling a typed API method (`read_namespaced_pod`)
 instead of exec-ing an arbitrary CLI.
 
-Read-only is enforced at two layers, per the plan's Phase 0 safety
-decision:
+Read-only is enforced at two independent layers:
   1. Here: only `read_namespaced_pod` / `list_namespaced_event` are called —
      no `patch`, `delete`, or `exec` methods exist in this file at all.
   2. In agent/k8s/serviceaccount-rbac.yaml: the ServiceAccount's RBAC only
@@ -21,7 +20,7 @@ def _get_core_v1() -> client.CoreV1Api:
     try:
         config.load_incluster_config()
     except config.ConfigException:
-        # Fallback for local/Codespaces testing against a kubeconfig.
+        # Fallback for local runs (kind, minikube) against a kubeconfig.
         config.load_kube_config()
     return client.CoreV1Api()
 

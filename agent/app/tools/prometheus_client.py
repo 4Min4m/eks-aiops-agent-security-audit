@@ -16,8 +16,7 @@ _BASE_URL = os.environ.get(
 
 def query_restart_count(namespace: str, pod: str) -> str:
     """Return a short human-readable summary of the container restart count
-    for `pod`, using kube-state-metrics (already deployed by Project 1's
-    kube-prometheus-stack).
+    for `pod`, from kube-state-metrics (part of kube-prometheus-stack).
     """
     promql = f'kube_pod_container_status_restarts_total{{namespace="{namespace}", pod="{pod}"}}'
 

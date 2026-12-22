@@ -1,7 +1,7 @@
 # Kubernetes audit policy — scoped on purpose.
 #
-# Goal per the plan: "confirm audit logging is enabled and scoped to
-# something meaningful, not the full firehose." A default `Metadata`-level
+# Goal: audit logging scoped to something meaningful, not the full
+# firehose. A default `Metadata`-level
 # policy over every resource produces enormous log volume and buries the two
 # signals we actually care about. This policy:
 #   1. Logs RBAC object writes at RequestResponse level (need the actual
@@ -17,13 +17,9 @@
 # enabled instead via the "Amazon EKS control plane logging" API/console
 # toggle (audit log type), which ships control-plane audit events to
 # CloudWatch Logs. This policy file is what you'd hand to a self-managed
-# apiserver via --audit-policy-file; for EKS, treat it as the *filter you
-# apply when reading events out of CloudWatch* (either via CloudWatch
-# subscription filter, or by having Alloy's AWS CloudWatch Logs component
-# poll the EKS audit log group and drop events that don't match these
-# categories before forwarding to Loki). See security-audit/README.md for
-# the concrete EKS wiring — this file documents *intent*, not a flag EKS
-# lets you pass directly.
+# apiserver via --audit-policy-file; on EKS it is the *spec* that the filter
+# stage in alloy-config.alloy implements before events reach Loki. It
+# documents intent, not a flag EKS lets you pass.
 apiVersion: audit.k8s.io/v1
 kind: Policy
 omitStages:
