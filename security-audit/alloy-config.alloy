@@ -1,44 +1,51 @@
-// Grafana Alloy config (River syntax) — Phase 1 of the AIOps project.
+// Grafana Alloy pipeline. Two streams end up in the same Loki, told apart by
+// the `source` label:
 //
-// EKS control-plane audit logs land in CloudWatch Logs (log group
-// "/aws/eks/<cluster-name>/cluster", log stream prefix "kube-apiserver-audit-")
-// once you enable "audit" as a control-plane log type on the cluster (this
-// is an EKS API/console setting — aws eks update-cluster-config
-// --logging '{"clusterLogging":[{"types":["audit"],"enabled":true}]}').
-//
-// Alloy receives them via a Firehose HTTP endpoint, filters down to the two event categories the audit-policy.yaml above is
-// designed to surface, and forwards structured entries to Loki.
+//   source="k8s-audit"  EKS control-plane audit events (RBAC writes and
+//                       pods/exec|attach only), for the security dashboard
+//                       and the Loki ruler alerts.
+//   source="pod-logs"   stdout/stderr of pods in the httpbin namespace, which
+//                       the incident agent's Investigator node queries.
 
 logging {
   level = "info"
 }
 
-// --- Source: EKS control-plane audit log group in CloudWatch -------------
-// Delivery path: CloudWatch Logs subscription filter on the audit log group
-// -> Kinesis Data Firehose (HTTP endpoint destination) -> this receiver.
-// loki.source.awsfirehose decodes the CloudWatch-subscription record format,
-// so each audit event arrives as one JSON log line. See
-// security-audit/README.md for the AWS-side setup.
+// ===========================================================================
+// 1. Kubernetes audit events (EKS control plane -> CloudWatch -> Firehose)
+// ===========================================================================
+//
+// EKS writes audit events to the CloudWatch Logs group
+// /aws/eks/<cluster-name>/cluster (stream prefix kube-apiserver-audit-) once
+// the "audit" control-plane log type is enabled:
+//
+//   aws eks update-cluster-config --name <cluster-name> \
+//     --logging '{"clusterLogging":[{"types":["audit"],"enabled":true}]}'
+//
+// A CloudWatch subscription filter forwards them to a Kinesis Data Firehose
+// stream whose HTTP endpoint destination is this receiver. It decodes the
+// CloudWatch subscription record format, so each audit event arrives as one
+// JSON log line. AWS-side setup: security-audit/README.md.
 loki.source.awsfirehose "eks_audit" {
   // Firehose sends this key in X-Amz-Firehose-Access-Key; requests without
-  // it are rejected. Provided via env from a Secret (see gitops/alloy.yaml).
+  // it are rejected. Injected from a Secret (see gitops/alloy.yaml).
   access_key = sys.env("FIREHOSE_ACCESS_KEY")
 
   http {
     listen_address = "0.0.0.0"
-    listen_port     = 9880
+    listen_port    = 9880
   }
+
   forward_to = [loki.process.filter_audit_events.receiver]
 }
 
-// --- Filter: keep only RBAC writes and pods/exec|attach -----------------
-// EKS ships *every* audit event to CloudWatch (the audit-policy.yaml in this
-// folder can't be handed to the managed apiserver), so this stage is what
-// actually implements that policy.
+// EKS ships *every* audit event (a custom --audit-policy-file can't be set on
+// the managed apiserver), so this stage implements audit-policy.yaml: keep
+// RBAC writes and pods/exec|attach, drop everything else.
 //
-// Note: Alloy regexes are Go RE2 — no lookahead/negation — so "keep only X"
-// is expressed as: build a key, promote it to a temporary label, and drop
-// lines whose key does NOT match (`!~` in a stage.match selector).
+// Alloy regexes are Go RE2 (no lookahead), so "keep only X" is written as:
+// build a key, promote it to a temporary label, and drop lines whose key does
+// NOT match (`!~` in a stage.match selector).
 loki.process "filter_audit_events" {
   stage.json {
     expressions = {
@@ -64,8 +71,8 @@ loki.process "filter_audit_events" {
   }
 
   stage.match {
-    // exec/attach: any verb (kubectl >= 1.30 uses WebSockets, which can be
-    // audited as "get" rather than "create").
+    // exec/attach: any verb. kubectl >= 1.30 streams over WebSockets, which
+    // can be audited as "get" rather than "create".
     selector            = "{pipeline=\"k8s-audit\", audit_key!~\"(roles|rolebindings|clusterroles|clusterrolebindings)/[^/]*/(create|update|patch|delete)|pods/(exec|attach)/.*\"}"
     action              = "drop"
     drop_counter_reason = "not_security_relevant"
@@ -85,19 +92,64 @@ loki.process "filter_audit_events" {
     values = ["audit_key", "pipeline"]
   }
 
-  forward_to = [loki.write.default.receiver]
+  forward_to = [loki.write.audit.receiver]
 }
 
-// --- Sink: existing Grafana / Loki stack from Project 1 -------------------
-loki.write "default" {
+loki.write "audit" {
   endpoint {
-    // Reuses the Loki instance deployed alongside Project 1's
-    // kube-prometheus-stack Grafana (see security-audit/gitops/loki.yaml) —
-    // deliberately not standing up a second Grafana per the plan.
     url = "http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push"
   }
   external_labels = {
     cluster = "eks-httpbin-alb",
     source  = "k8s-audit",
+  }
+}
+
+// ===========================================================================
+// 2. Pod logs for the incident agent
+// ===========================================================================
+//
+// loki.source.kubernetes tails container logs through the Kubernetes API, so
+// a single Alloy replica (no DaemonSet) is enough. Scoped to the one namespace
+// the agent investigates.
+discovery.kubernetes "pods" {
+  role = "pod"
+
+  namespaces {
+    names = ["httpbin"]
+  }
+}
+
+discovery.relabel "pod_logs" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+}
+
+loki.source.kubernetes "pod_logs" {
+  targets    = discovery.relabel.pod_logs.output
+  forward_to = [loki.write.pod_logs.receiver]
+}
+
+loki.write "pod_logs" {
+  endpoint {
+    url = "http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push"
+  }
+  external_labels = {
+    cluster = "eks-httpbin-alb",
+    source  = "pod-logs",
   }
 }

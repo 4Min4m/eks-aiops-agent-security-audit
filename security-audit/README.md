@@ -1,14 +1,15 @@
-# Phase 1 — K8s Security Audit Pipeline (Alloy + Loki)
+# K8s Security Audit Pipeline (Alloy + Loki)
 
-Rides on Project 1's existing EKS cluster and `monitoring` namespace
-(kube-prometheus-stack). No second Grafana, no parallel cluster.
+Runs in the existing `monitoring` namespace next to kube-prometheus-stack,
+so the existing Grafana and Alertmanager are reused. The same Alloy also
+ships `httpbin` pod logs, which the incident agent reads.
 
 ## What's here
 
 | File | Purpose |
 | --- | --- |
 | `audit-policy.yaml` | Intent-level audit policy: RBAC writes + `pods/exec`/`attach` at full detail, everything else dropped or thin. See in-file comment on the EKS control-plane caveat. |
-| `alloy-config.alloy` | Alloy pipeline: receive EKS audit events via Firehose, filter to the two categories, push to Loki. |
+| `alloy-config.alloy` | Alloy pipeline: receive EKS audit events via Firehose and filter them to the two categories; tail `httpbin` pod logs; push both to Loki. |
 | `kustomization.yaml` | Renders `alloy-config.alloy` into the `alloy-audit-config` ConfigMap and ships the ruler alert rules. |
 | `gitops/security-audit-config.yaml` | Argo CD Application for the kustomization above. |
 | `gitops/loki.yaml` | Argo CD Application — Loki, single-binary, filesystem-backed, into `monitoring`, ruler wired to Alertmanager. |
@@ -63,13 +64,13 @@ Firehose → Alloy hop is authenticated by that access key.
    → confirm it shows up in the RBAC panel within ~1 minute.
 2. `kubectl exec -it -n httpbin <any-httpbin-pod> -- /bin/sh`
    → confirm it shows up in the exec panel within seconds.
-3. Screenshot both. That screenshot is the Phase 1 checkpoint the plan asks
-   for — this repo ships the code to produce it, not the screenshot itself,
-   since it needs your real, running cluster.
+3. Both should also fire their Loki ruler alert
+   (`RBACRoleOrBindingChanged`, `PodExecOrAttach`) in Alertmanager.
+4. Clean up: `kubectl delete rolebinding test-rb -n httpbin`.
 
 ## Status
 
-Code-complete, not yet run against a live cluster — same verification
-posture as Project 1's Phase 2–4 additions. Expect small first-contact
-fixes (a Helm values field renamed between chart versions, the Firehose
-endpoint/TLS wiring).
+The manifests render in CI; the live EKS run, including the Firehose
+endpoint and TLS wiring, is the next step. Chart versions in `gitops/` are
+pinned and should be checked against `helm search repo grafana/<chart>
+--versions` before deploying.

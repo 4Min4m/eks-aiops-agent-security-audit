@@ -1,5 +1,6 @@
-# Same app-of-apps pattern as Project 1's httpbin.yaml: Argo CD renders
-# agent/k8s/kustomization.yaml from this repo.
+# Argo CD Application: renders agent/k8s/kustomization.yaml from this repo.
+# `project: eks-httpbin-alb` is the Argo CD AppProject of the existing
+# cluster this project runs on.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

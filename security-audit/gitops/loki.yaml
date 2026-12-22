@@ -1,6 +1,6 @@
-# Loki, deployed into the SAME `monitoring` namespace as Project 1's
-# kube-prometheus-stack — deliberately reusing that Grafana instance rather
-# than standing up a second one.
+# Loki, deployed into the same `monitoring` namespace as the existing
+# kube-prometheus-stack, so the existing Grafana gets it as a data source
+# instead of a second Grafana being stood up.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -51,9 +51,8 @@ spec:
             label: loki_rule
             labelValue: "true"
             folder: /rules/fake
-        # This is a demo-scale, filesystem-backed single binary — explicitly
-        # not the HA/S3-backed deployment you'd run in production. Calling
-        # that out here and in the README so it doesn't read as an oversight.
+        # Demo-scale, filesystem-backed single binary. Production would run
+        # the scalable mode on S3 instead.
         gateway:
           enabled: true
         monitoring:

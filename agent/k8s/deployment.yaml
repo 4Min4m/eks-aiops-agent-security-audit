@@ -21,7 +21,7 @@ spec:
         runAsUser: 10001
       containers:
         - name: aiops-agent
-          image: amin4m/aiops-agent:latest # build from agent/Dockerfile, push to registry
+          image: amin4m/aiops-agent:0.1.0 # built from agent/Dockerfile; pin a version, not :latest
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -49,9 +49,8 @@ spec:
       volumes:
         - name: reports
           emptyDir: {}
-          # emptyDir means reports don't survive pod restarts — fine for a
-          # demo, called out explicitly so it doesn't read as an oversight.
-          # For anything longer-lived, mount a PVC instead.
+          # emptyDir: reports don't survive pod restarts. Fine for a demo;
+          # mount a PVC (or ship reports to object storage) for real use.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -66,7 +65,7 @@ data:
   TARGET_NAMESPACE: "httpbin"
   REPORT_OUTPUT_DIR: "/app/incident-reports"
   AGENTO11Y_SERVICE_NAME: "aiops-investigator-agent"
-  # Set to your agento11y ingest endpoint to enable Phase 3 instrumentation;
-  # left empty, the agent runs with instrumentation disabled (no-op).
+  # Set to an agento11y ingest endpoint to enable instrumentation; left
+  # empty, the agent runs with instrumentation disabled (no-op).
   # Auth (AGENTO11Y_AUTH_*) belongs in a Secret, not this ConfigMap.
   AGENTO11Y_ENDPOINT: ""

@@ -1,7 +1,6 @@
-# Loki ruler alerts (LogQL) for the two audit signals from Phase 1.
-# Deploy via the loki-ruler sidecar (kube-prometheus-stack's Grafana already
-# has an Alertmanager to send these to — same Alertmanager the AIOps agent's
-# webhook in ../agent/ listens on).
+# Loki ruler alerts (LogQL) for the two audit signals. Loaded by the Loki
+# chart's rules sidecar and sent to kube-prometheus-stack's Alertmanager —
+# the same Alertmanager that calls the incident agent's webhook.
 apiVersion: v1
 kind: ConfigMap
 metadata:

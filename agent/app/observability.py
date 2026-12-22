@@ -1,4 +1,4 @@
-"""Phase 3 — instrument the agent with Grafana Agent Observability
+"""Instrument the agent with Grafana Agent Observability
 (`agento11y`, formerly the `sigil-sdk` / "Grafana Sigil SDK").
 
 Two things are recorded per investigation:

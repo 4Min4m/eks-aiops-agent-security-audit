@@ -1,6 +1,6 @@
-# Grafana Alloy, deployed as a Deployment (not a DaemonSet — it's reading
-# EKS control-plane audit logs from CloudWatch, not tailing node-local
-# files, so one replica is the right topology here).
+# Grafana Alloy, as a single-replica Deployment rather than a DaemonSet: audit
+# events arrive over HTTP from Firehose, and pod logs are read through the
+# Kubernetes API (loki.source.kubernetes), so nothing needs node-local files.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

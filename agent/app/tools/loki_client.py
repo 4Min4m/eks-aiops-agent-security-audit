@@ -1,16 +1,13 @@
 """Read-only Loki query client. Pulls recent logs for the affected pod.
 
-Note: this queries Loki for *application* logs (the pod's own stdout/
-stderr), which is a different stream than the k8s-audit stream Phase 1
-ships to the same Loki instance. Both live in the same Loki, distinguished
-by the `source` label — this client filters to pod logs only via the
-namespace/pod labels the default Kubernetes log collection sets.
+Pod stdout/stderr and the Kubernetes audit stream share one Loki, told apart
+by the `source` label (see security-audit/alloy-config.alloy). This client
+reads only `source="pod-logs"`.
 """
 from __future__ import annotations
 
 import os
 import time
-from urllib.parse import quote
 
 import httpx
 
@@ -24,7 +21,7 @@ def query_recent_pod_logs(namespace: str, pod: str, lookback_minutes: int = 15, 
     now_ns = time.time_ns()
     start_ns = now_ns - (lookback_minutes * 60 * 1_000_000_000)
 
-    logql = f'{{namespace="{namespace}", pod="{pod}"}}'
+    logql = f'{{source="pod-logs", namespace="{namespace}", pod="{pod}"}}'
     params = {
         "query": logql,
         "start": str(start_ns),

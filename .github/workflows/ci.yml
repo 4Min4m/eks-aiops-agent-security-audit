@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Build container image
+        run: docker build -t aiops-agent:ci .
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render kustomizations
+        run: |
+          kubectl kustomize agent/k8s > /dev/null
+          kubectl kustomize security-audit > /dev/null
+      - name: Validate dashboard JSON
+        run: python3 -m json.tool security-audit/dashboards/k8s-security-audit-dashboard.json > /dev/null

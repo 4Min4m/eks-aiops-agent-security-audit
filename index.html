@@ -51,6 +51,7 @@
   nav .links{display:flex; gap:22px; font-size:14px;}
   nav .links a{color:var(--text-muted); text-decoration:none;}
   nav .links a:hover{color:var(--text);}
+  @media (max-width:640px){ nav .links a:not(:last-child){display:none;} }
 
   /* ---------- Hero ---------- */
   header.hero{padding:76px 0 64px; border-bottom:1px solid var(--panel-border);}
@@ -144,6 +145,7 @@
   .placeholder .ph-label{font-family:var(--mono); color:var(--amber); font-size:12.5px; display:block; margin-bottom:8px;}
   .shot{margin:0; border:1px solid var(--panel-border); border-radius:8px; overflow:hidden; background:var(--panel);}
   .shot a{display:block;}
+  .shot-wide{grid-column:1 / -1;}
   .shot img{display:block; width:100%; height:auto;}
   .shot figcaption{padding:12px 14px; font-size:13.5px; color:var(--text-muted); border-top:1px solid var(--panel-border);}
   .shot figcaption .ph-label{font-family:var(--mono); color:var(--amber); font-size:12px; display:block; margin-bottom:4px;}
@@ -339,6 +341,10 @@
     <h2>See it in action</h2>
     <p class="section-intro">Illustrative mock-ups of what each piece produces, built from the repo's actual dashboard queries, report format and demo scenario. Captures from a live run will replace them.</p>
     <div class="media-grid">
+      <figure class="shot shot-wide">
+        <a href="assets/crash-to-report-flow.png"><img src="assets/crash-to-report-flow.png" width="1280" height="640" loading="lazy" alt="Three steps: applying the broken deployment and watching the pod enter CrashLoopBackOff, the alert reaching the agent and its read-only queries, and the Markdown report it writes."></a>
+        <figcaption><span class="ph-label">Illustrative mock-up</span>End to end: break a pod on purpose, the alert reaches the agent, a report is written about 90 seconds later.</figcaption>
+      </figure>
       <figure class="shot">
         <a href="assets/security-audit-dashboard.png"><img src="assets/security-audit-dashboard.png" width="1280" height="800" loading="lazy" alt="Security-audit dashboard with RBAC change log lines, RBAC and exec rate charts, and kubectl exec/attach events from the httpbin namespace."></a>
         <figcaption><span class="ph-label">Illustrative mock-up</span>Security-audit dashboard: a <code>kubectl exec</code> event and an RBAC change, each with the user and target pod or binding.</figcaption>
@@ -347,11 +353,7 @@
         <a href="assets/incident-report.png"><img src="assets/incident-report.png" width="1280" height="800" loading="lazy" alt="A firing PodCrashLoopBackOff alert next to the agent's Markdown report: likely cause, cited evidence, and one read-only next diagnostic step."></a>
         <figcaption><span class="ph-label">Illustrative mock-up</span>The alert that fired next to the agent's generated report: likely cause, cited evidence, one read-only next step.</figcaption>
       </figure>
-      <div class="placeholder">
-        <span class="ph-label">PLACEHOLDER — screen recording</span>
-        30–60s clip: triggering the CrashLoopBackOff pod, the alert firing, the report appearing.
-      </div>
-      <figure class="shot">
+      <figure class="shot shot-wide">
         <a href="assets/agent-observability.png"><img src="assets/agent-observability.png" width="1280" height="800" loading="lazy" alt="Agent observability view: one run's waterfall showing three fast evidence queries and a 14.9 second LLM generation, plus per-step latency and recent generations."></a>
         <figcaption><span class="ph-label">Illustrative mock-up</span>Agent observability: one run's breakdown. Evidence queries take milliseconds; the local LLM call dominates.</figcaption>
       </figure>
